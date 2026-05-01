@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Swiggylitics — Track your Swiggy spending</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b7280;
+    --accent: #fc8019;
+    --accent-dark: #e16e0d;
+    --border: #e5e7eb;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --info: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: var(--accent);
+    color: white;
+    padding: 20px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 22px; font-weight: 700; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: 0.9; }
+  .auth-status {
+    background: rgba(255,255,255,0.18);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .container { max-width: 880px; margin: 0 auto; padding: 24px 16px 80px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  h2 { font-size: 16px; margin: 0 0 14px; font-weight: 600; }
+  h3 { font-size: 14px; margin: 16px 0 8px; font-weight: 600; }
+  textarea, input[type="text"], input[type="number"], input[type="date"] {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  textarea { min-height: 110px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-dark); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary { background: white; color: var(--text); border: 1px solid var(--border); }
+  button.secondary:hover { background: #f3f4f6; }
+  button.danger {
+    background: transparent; color: var(--danger);
+    padding: 4px 8px; font-size: 12px;
+  }
+  button.danger:hover { background: #fef2f2; }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .stat { background: #f9fafb; border: 1px solid var(--border); padding: 14px; border-radius: 8px; }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stat-value { font-size: 22px; font-weight: 700; }
+  .order-list { display: flex; flex-direction: column; gap: 8px; }
+  .order, .candidate {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: #fdfdfc;
+  }
+  .order-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .order-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .order-meta { font-size: 12px; color: var(--muted); }
+  .order-amount { font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 16px; }
+  .help {
+    background: #fff7ed; border: 1px solid #fed7aa;
+    border-radius: 8px; padding: 14px; font-size: 13px; color: #7c2d12;
+  }
+  .help ol { margin: 8px 0 0 18px; padding: 0; }
+  .help li { margin-bottom: 6px; }
+  .help code {
+    background: #fde68a; padding: 1px 6px; border-radius: 4px;
+    font-size: 12px; word-break: break-all;
+  }
+  details { margin-top: 16px; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); }
+  .status-line { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .status-line.error { color: var(--danger); }
+  .status-line.success { color: var(--success); }
+  .candidate-cb { margin-right: 12px; transform: scale(1.2); }
+  .candidate-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🍽️ Swiggylitics</h1>
+      <p>Pull your Swiggy orders straight from Gmail. See where the money goes.</p>
+    </div>
+    <div class="auth-status" id="authStatus">Not connected</div>
+  </header>
+
+  <div class="container">
+
+    <!-- Gmail connect card -->
+    <div class="card">
+      <h2>1. Connect Gmail</h2>
+
+      <div id="setupHelp" class="help">
+        <strong>One-time setup (5 min)</strong> — Google requires you to create your own OAuth client ID to read your Gmail.
+        <ol>
+          <li>Go to <a href="https://console.cloud.google.com/" target="_blank">console.cloud.google.com</a> → create a new project (any name).</li>
+          <li>APIs &amp; Services → <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank">enable the <strong>Gmail API</strong></a>.</li>
+          <li>OAuth consent screen → <strong>External</strong> → fill app name + your email → add scope <code>.../auth/gmail.readonly</code> → add yourself as a <strong>Test user</strong>.</li>
+          <li>Credentials → <strong>Create OAuth client ID</strong> → type <strong>Web application</strong> → add your current page origin to <strong>Authorized JavaScript origins</strong> (e.g. <code id="originHint">http://localhost:8000</code>).</li>
+          <li>Copy the <strong>Client ID</strong> and paste it below.</li>
+        </ol>
+        <p style="margin: 10px 0 0;">
+          ⚠️ This page must be served over <code>http://localhost</code>, not opened as a file. Quick way: open a terminal in this folder and run
+          <code>python -m http.server 8000</code>, then visit <code>http://localhost:8000</code>.
+        </p>
+      </div>
+
+      <div class="row">
+        <div class="field" style="flex: 3;">
+          <label for="clientIdInput">Google OAuth Client ID</label>
+          <input id="clientIdInput" type="text" placeholder="xxxxxxxxxxxx-xxxxxxxxxx.apps.googleusercontent.com" />
+        </div>
+        <div class="field" style="flex: 0 0 auto; align-self: flex-end;">
+          <button id="saveClientIdBtn" class="secondary">Save</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="connectBtn">Connect Gmail</button>
+        <button id="disconnectBtn" class="secondary hidden">Disconnect</button>
+      </div>
+      <div class="status-line" id="connectStatus"></div>
+    </div>
+
+    <!-- Gmail import card -->
+    <div class="card hidden" id="importCard">
+      <h2>2. Import Swiggy orders</h2>
+      <div class="row">
+        <div class="field" style="flex: 0 0 auto;">
+          <label for="maxResults">How many recent emails to scan</label>
+          <input id="maxResults" type="number" value="100" min="10" max="500" style="width: 120px;" />
+        </div>
+        <div class="field" style="flex: 0 0 auto; align-self: flex-end;">
+          <button id="fetchBtn">Fetch from Gmail</button>
+        </div>
+      </div>
+      <div class="status-line" id="fetchStatus"></div>
+
+      <div id="candidatesWrap" class="hidden">
+        <h3>Found orders</h3>
+        <div class="candidate-controls">
+          <label><input type="checkbox" id="selectAll" checked /> Select all</label>
+          <button id="importSelectedBtn">Import selected</button>
+        </div>
+        <div id="candidateList" class="order-list"></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card">
+      <h2>Your spending</h2>
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Total spent</div><div class="stat-value" id="statTotal">₹0</div></div>
+        <div class="stat"><div class="stat-label">Last 7 days</div><div class="stat-value" id="stat7Days">₹0</div></div>
+        <div class="stat"><div class="stat-label">This month</div><div class="stat-value" id="statMonth">₹0</div></div>
+        <div class="stat"><div class="stat-label">Total orders</div><div class="stat-value" id="statCount">0</div></div>
+      </div>
+    </div>
+
+    <!-- Orders list -->
+    <div class="card">
+      <h2>Your orders</h2>
+      <div id="orderList" class="order-list"></div>
+    </div>
+
+    <!-- Manual fallback -->
+    <div class="card">
+      <details>
+        <summary>Add an order manually (fallback)</summary>
+        <div style="margin-top: 14px;">
+          <textarea id="emailInput" placeholder="Paste a Swiggy order email here..."></textarea>
+          <div class="row">
+            <button id="extractBtn">Extract details</button>
+          </div>
+          <div id="extractedPreview" class="hidden" style="margin-top: 12px;">
+            <div class="row">
+              <div class="field"><label>Restaurant</label><input id="fRestaurant" type="text" /></div>
+              <div class="field"><label>Total (₹)</label><input id="fAmount" type="number" step="0.01" /></div>
+              <div class="field"><label>Date</label><input id="fDate" type="date" /></div>
+            </div>
+            <div class="row">
+              <button id="saveBtn">Save order</button>
+              <button id="cancelBtn" class="secondary">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+  </div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<script>
+  // -----------------------------------------------------------------------
+  // Config / storage
+  // -----------------------------------------------------------------------
+  const STORAGE_KEY     = "swiggylitics.orders.v1";
+  const CLIENT_ID_KEY   = "swiggylitics.clientId";
+  const SCOPES          = "https://www.googleapis.com/auth/gmail.readonly";
+  const DISCOVERY_DOC   = "https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest";
+
+  const $ = (id) => document.getElementById(id);
+
+  let tokenClient = null;
+  let gapiInited = false;
+  let gisInited = false;
+  let accessToken = null;
+  let candidates = []; // parsed Gmail orders waiting for import
+
+  const loadOrders = () => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  };
+  const saveOrders = (o) => localStorage.setItem(STORAGE_KEY, JSON.stringify(o));
+  const getClientId = () => localStorage.getItem(CLIENT_ID_KEY) || "";
+  const setClientId = (v) => localStorage.setItem(CLIENT_ID_KEY, v);
+
+  // -----------------------------------------------------------------------
+  // Google API bootstrap
+  // -----------------------------------------------------------------------
+  window.addEventListener("load", () => {
+    $("originHint").textContent = window.location.origin || "http://localhost:8000";
+    if (window.location.protocol === "file:") {
+      setStatus("connectStatus",
+        "This page is opened as a file://. OAuth won't work. Serve it via http://localhost (e.g., python -m http.server 8000).",
+        "error");
+    }
+
+    $("clientIdInput").value = getClientId();
+    if (getClientId()) $("setupHelp").classList.add("hidden");
+
+    waitForGoogle();
+    refresh();
+  });
+
+  function waitForGoogle() {
+    const tryInit = () => {
+      if (window.gapi && !gapiInited) {
+        gapi.load("client", async () => {
+          await gapi.client.init({ discoveryDocs: [DISCOVERY_DOC] });
+          gapiInited = true;
+        });
+      }
+      if (window.google && google.accounts && !gisInited) {
+        gisInited = true;
+      }
+      if (!gapiInited || !gisInited) setTimeout(tryInit, 200);
+    };
+    tryInit();
+  }
+
+  function ensureTokenClient() {
+    const clientId = getClientId();
+    if (!clientId) {
+      setStatus("connectStatus", "Paste your Google OAuth Client ID first.", "error");
+      return null;
+    }
+    if (!gisInited) {
+      setStatus("connectStatus", "Google sign-in script not ready yet, try again in a moment.", "error");
+      return null;
+    }
+    if (!tokenClient || tokenClient.__clientId !== clientId) {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: SCOPES,
+        callback: (resp) => {
+          if (resp.error) {
+            setStatus("connectStatus", "Sign-in failed: " + resp.error, "error");
+            return;
+          }
+          accessToken = resp.access_token;
+          gapi.client.setToken({ access_token: accessToken });
+          setStatus("connectStatus", "Connected to Gmail.", "success");
+          $("authStatus").textContent = "Connected";
+          $("importCard").classList.remove("hidden");
+          $("disconnectBtn").classList.remove("hidden");
+        },
+      });
+      tokenClient.__clientId = clientId;
+    }
+    return tokenClient;
+  }
+
+  // -----------------------------------------------------------------------
+  // Gmail fetch + parse
+  // -----------------------------------------------------------------------
+  function decodeB64Url(s) {
+    const std = s.replace(/-/g, "+").replace(/_/g, "/");
+    try {
+      const bin = atob(std);
+      // Re-decode as UTF-8
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    } catch {
+      return "";
+    }
+  }
+
+  function extractBody(payload) {
+    let text = "", html = "";
+    function walk(p) {
+      if (!p) return;
+      if (p.body && p.body.data) {
+        const decoded = decodeB64Url(p.body.data);
+        if (p.mimeType === "text/plain") text += "\n" + decoded;
+        else if (p.mimeType === "text/html") html += "\n" + decoded;
+      }
+      if (p.parts) p.parts.forEach(walk);
+    }
+    walk(payload);
+    if (text.trim()) return text;
+    return html
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|tr|li|h\d)>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{2,}/g, "\n");
+  }
+
+  function parseOrder(text, subject, internalDateMs) {
+    const out = { restaurant: "", amount: null, date: "" };
+
+    // Restaurant
+    const restPatterns = [
+      /(?:order\s+(?:from|placed\s+at)|your\s+order\s+from|delivered\s+from|food\s+from)\s+([A-Z][^\n\r,!\.]{2,80}?)(?:\s+(?:has|is|was|on|for|to)|[\n\r,!\.])/i,
+      /Restaurant[:\s]+([^\n\r]{2,80})/i,
+      /Order\s+#?\d+\s+from\s+([^\n\r]{2,80})/i,
+    ];
+    for (const re of restPatterns) {
+      const m = text.match(re);
+      if (m && m[1]) { out.restaurant = m[1].trim().replace(/\s+/g, " "); break; }
+    }
+    if (!out.restaurant && subject) {
+      const sm = subject.match(/(?:from|at)\s+(.+?)(?:\s*[-|·]|$)/i);
+      if (sm) out.restaurant = sm[1].trim();
+    }
+
+    // Amount — Swiggy emails commonly say "Bill Total", "Order Total", "Total Paid", "Net Payable"
+    const amtPatterns = [
+      /(?:grand\s+total|bill\s+total|order\s+total|total\s+paid|amount\s+paid|net\s+payable|you\s+paid|total\s+amount)[^\d₹]{0,20}(?:Rs\.?|INR|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i,
+      /total[^\d₹]{0,12}(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?)/i,
+      /(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:paid|total)/i,
+    ];
+    for (const re of amtPatterns) {
+      const m = text.match(re);
+      if (m && m[1]) {
+        const n = parseFloat(m[1].replace(/,/g, ""));
+        if (!isNaN(n) && n > 0) { out.amount = n; break; }
+      }
+    }
+
+    // Date — prefer Gmail's internalDate (epoch ms, always present)
+    if (internalDateMs) {
+      out.date = new Date(+internalDateMs).toISOString().slice(0, 10);
+    }
+    return out;
+  }
+
+  function isSwiggyOrderSubject(subject) {
+    if (!subject) return false;
+    const s = subject.toLowerCase();
+    if (s.includes("offer") || s.includes("promo") || s.includes("save")) return false;
+    return /order|delivered|invoice/.test(s);
+  }
+
+  async function fetchSwiggyMessages(maxResults) {
+    setStatus("fetchStatus", "Searching Gmail...", "");
+    // Broad net: any Swiggy email mentioning order/delivered/invoice
+    const q = "from:swiggy.in (order OR delivered OR invoice)";
+    const list = await gapi.client.gmail.users.messages.list({
+      userId: "me", q, maxResults,
+    });
+    const ids = (list.result.messages || []).map((m) => m.id);
+    if (!ids.length) {
+      setStatus("fetchStatus", "No Swiggy emails found.", "error");
+      return [];
+    }
+
+    setStatus("fetchStatus", `Found ${ids.length} emails. Fetching contents...`, "");
+    const existingIds = new Set(loadOrders().map((o) => o.gmailId).filter(Boolean));
+    const out = [];
+
+    // Sequential fetch (Gmail API has per-user QPS limits; keep it simple).
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (existingIds.has(id)) continue;
+      try {
+        const resp = await gapi.client.gmail.users.messages.get({
+          userId: "me", id, format: "full",
+        });
+        const msg = resp.result;
+        const headers = msg.payload?.headers || [];
+        const subject = headers.find((h) => h.name === "Subject")?.value || "";
+        if (!isSwiggyOrderSubject(subject)) continue;
+
+        const body = extractBody(msg.payload);
+        const parsed = parseOrder(body, subject, msg.internalDate);
+        if (!parsed.amount) continue; // skip if we can't even parse a total
+
+        out.push({
+          gmailId: id,
+          subject,
+          restaurant: parsed.restaurant || "(unknown)",
+          amount: parsed.amount,
+          date: parsed.date,
+        });
+
+        if ((i + 1) % 10 === 0) {
+          setStatus("fetchStatus", `Processed ${i + 1}/${ids.length}...`, "");
+        }
+      } catch (e) {
+        console.warn("Failed to fetch message", id, e);
+      }
+    }
+    return out;
+  }
+
+  // -----------------------------------------------------------------------
+  // Rendering
+  // -----------------------------------------------------------------------
+  const fmtRupees = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const fmtDate = (iso) => {
+    if (!iso) return "Unknown date";
+    const d = new Date(iso);
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  };
+
+  function renderStats(orders) {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const sevenDaysAgo = new Date(todayStart);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    let total = 0, last7 = 0, thisMonth = 0;
+    for (const o of orders) {
+      total += o.amount;
+      const d = new Date(o.date);
+      if (d >= sevenDaysAgo) last7 += o.amount;
+      if (d >= monthStart) thisMonth += o.amount;
+    }
+    $("statTotal").textContent = fmtRupees(total);
+    $("stat7Days").textContent = fmtRupees(last7);
+    $("statMonth").textContent = fmtRupees(thisMonth);
+    $("statCount").textContent = orders.length;
+  }
+
+  function renderOrders(orders) {
+    const list = $("orderList");
+    if (!orders.length) {
+      list.innerHTML = '<div class="empty">No orders yet. Connect Gmail above and import.</div>';
+      return;
+    }
+    const sorted = [...orders].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    list.innerHTML = "";
+    for (const o of sorted) {
+      const div = document.createElement("div");
+      div.className = "order";
+      div.innerHTML = `
+        <div class="order-info">
+          <span class="order-name"></span>
+          <span class="order-meta"></span>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span class="order-amount"></span>
+          <button class="danger" data-id="${o.id}">Delete</button>
+        </div>`;
+      div.querySelector(".order-name").textContent = o.restaurant || "Unknown restaurant";
+      div.querySelector(".order-meta").textContent = fmtDate(o.date);
+      div.querySelector(".order-amount").textContent = fmtRupees(o.amount);
+      list.appendChild(div);
+    }
+  }
+
+  function renderCandidates() {
+    const wrap = $("candidatesWrap");
+    const list = $("candidateList");
+    if (!candidates.length) {
+      wrap.classList.add("hidden");
+      return;
+    }
+    wrap.classList.remove("hidden");
+    list.innerHTML = "";
+    candidates.forEach((c, idx) => {
+      const div = document.createElement("div");
+      div.className = "candidate";
+      div.innerHTML = `
+        <div style="display:flex; align-items:center; min-width: 0; flex: 1;">
+          <input type="checkbox" class="candidate-cb" data-idx="${idx}" checked />
+          <div class="order-info">
+            <span class="order-name"></span>
+            <span class="order-meta"></span>
+          </div>
+        </div>
+        <span class="order-amount"></span>`;
+      div.querySelector(".order-name").textContent = c.restaurant;
+      div.querySelector(".order-meta").textContent = fmtDate(c.date) + " · " + (c.subject || "");
+      div.querySelector(".order-amount").textContent = fmtRupees(c.amount);
+      list.appendChild(div);
+    });
+  }
+
+  function refresh() {
+    const orders = loadOrders();
+    renderStats(orders);
+    renderOrders(orders);
+  }
+
+  function setStatus(id, msg, kind) {
+    const el = $(id);
+    el.textContent = msg;
+    el.className = "status-line" + (kind ? " " + kind : "");
+  }
+
+  // -----------------------------------------------------------------------
+  // Event handlers
+  // -----------------------------------------------------------------------
+  $("saveClientIdBtn").addEventListener("click", () => {
+    const v = $("clientIdInput").value.trim();
+    if (!v) { setStatus("connectStatus", "Paste a Client ID.", "error"); return; }
+    setClientId(v);
+    setStatus("connectStatus", "Client ID saved. Click Connect Gmail.", "success");
+    $("setupHelp").classList.add("hidden");
+  });
+
+  $("connectBtn").addEventListener("click", () => {
+    const tc = ensureTokenClient();
+    if (!tc) return;
+    if (!gapiInited) {
+      setStatus("connectStatus", "Gmail API client not ready yet, try again in a moment.", "error");
+      return;
+    }
+    tc.requestAccessToken({ prompt: "consent" });
+  });
+
+  $("disconnectBtn").addEventListener("click", () => {
+    if (accessToken && google?.accounts?.oauth2) {
+      google.accounts.oauth2.revoke(accessToken, () => {});
+    }
+    accessToken = null;
+    gapi.client.setToken(null);
+    $("authStatus").textContent = "Not connected";
+    $("importCard").classList.add("hidden");
+    $("disconnectBtn").classList.add("hidden");
+    setStatus("connectStatus", "Disconnected.", "");
+  });
+
+  $("fetchBtn").addEventListener("click", async () => {
+    if (!accessToken) { setStatus("fetchStatus", "Not connected.", "error"); return; }
+    const max = Math.max(10, Math.min(500, parseInt($("maxResults").value, 10) || 100));
+    $("fetchBtn").disabled = true;
+    try {
+      candidates = await fetchSwiggyMessages(max);
+      if (!candidates.length) {
+        setStatus("fetchStatus", "No new Swiggy orders found (already-imported emails are skipped).", "");
+      } else {
+        setStatus("fetchStatus", `Parsed ${candidates.length} new orders. Review and import.`, "success");
+      }
+      renderCandidates();
+    } catch (e) {
+      console.error(e);
+      setStatus("fetchStatus", "Fetch failed: " + (e.message || e.result?.error?.message || e), "error");
+    } finally {
+      $("fetchBtn").disabled = false;
+    }
+  });
+
+  $("selectAll").addEventListener("change", (e) => {
+    document.querySelectorAll(".candidate-cb").forEach((cb) => { cb.checked = e.target.checked; });
+  });
+
+  $("importSelectedBtn").addEventListener("click", () => {
+    const checked = [...document.querySelectorAll(".candidate-cb:checked")]
+      .map((cb) => candidates[+cb.dataset.idx]);
+    if (!checked.length) return;
+    const orders = loadOrders();
+    for (const c of checked) {
+      orders.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        gmailId: c.gmailId,
+        restaurant: c.restaurant,
+        amount: c.amount,
+        date: c.date,
+      });
+    }
+    saveOrders(orders);
+    candidates = [];
+    renderCandidates();
+    setStatus("fetchStatus", `Imported ${checked.length} orders.`, "success");
+    refresh();
+  });
+
+  // Manual fallback
+  $("extractBtn").addEventListener("click", () => {
+    const text = $("emailInput").value;
+    if (!text.trim()) { alert("Paste an email first."); return; }
+    const ext = parseOrder(text, "", null);
+    $("fRestaurant").value = ext.restaurant;
+    $("fAmount").value = ext.amount ?? "";
+    $("fDate").value = ext.date || new Date().toISOString().slice(0, 10);
+    $("extractedPreview").classList.remove("hidden");
+  });
+  $("cancelBtn").addEventListener("click", () => $("extractedPreview").classList.add("hidden"));
+  $("saveBtn").addEventListener("click", () => {
+    const restaurant = $("fRestaurant").value.trim();
+    const amount = parseFloat($("fAmount").value);
+    const date = $("fDate").value;
+    if (!restaurant || isNaN(amount) || amount <= 0 || !date) {
+      alert("Fill all fields with valid values.");
+      return;
+    }
+    const orders = loadOrders();
+    orders.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      restaurant, amount, date,
+    });
+    saveOrders(orders);
+    $("emailInput").value = "";
+    $("extractedPreview").classList.add("hidden");
+    refresh();
+  });
+
+  $("orderList").addEventListener("click", (e) => {
+    const btn = e.target.closest("button.danger");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    saveOrders(loadOrders().filter((o) => o.id !== id));
+    refresh();
+  });
+</script>
+</body>
+</html>
